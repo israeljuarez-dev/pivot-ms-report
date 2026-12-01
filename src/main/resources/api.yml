@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: ms-report API
+  description: Reportes de productos y movimientos, construidos a partir de eventos de ms-transaction.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8086/api/v1
+paths:
+  /reports/products:
+    get:
+      summary: Reporte general de movimientos por producto en un intervalo de fechas
+      operationId: findProductReport
+      parameters:
+        - name: productId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: productType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ACCOUNT, CREDIT, CREDIT_CARD]
+        - name: startDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Reporte generado (vacío si no hubo movimientos en el intervalo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductReportResponseDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /reports/cards/{cardId}/last-movements:
+    get:
+      summary: Últimos 10 movimientos de una tarjeta de débito o crédito
+      operationId: findLastCardMovements
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Hasta 10 movimientos más recientes (vacío si no hay ninguno)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MovementReportItemResponseDto'
+components:
+  responses:
+    BadRequest:
+      description: Parámetros inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponseDto'
+  schemas:
+    MovementReportItemResponseDto:
+      type: object
+      properties:
+        movementId: { type: string }
+        productId: { type: string }
+        movementType: { type: string }
+        amount: { type: number }
+        balanceAfterMovement: { type: number }
+        occurredAt: { type: string, format: date-time }
+    ProductReportResponseDto:
+      type: object
+      properties:
+        productId: { type: string }
+        productType: { type: string }
+        totalMovements: { type: integer }
+        totalAmount: { type: number }
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovementReportItemResponseDto'
+    ErrorResponseDto:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        error: { type: string }
+        message: { type: string }
+        details:
+          type: array
+          items: { type: string }
