@@ -3,3 +3,7 @@ spring:
     name: ms-report
   config:
     import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  kafka:
+    listener:
+      concurrency: 1
+      ack-mode: record

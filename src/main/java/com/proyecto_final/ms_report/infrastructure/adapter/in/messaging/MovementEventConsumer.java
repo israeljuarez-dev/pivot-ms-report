@@ -2,6 +2,7 @@ package com.proyecto_final.ms_report.infrastructure.adapter.in.messaging;
 
 import com.proyecto_final.ms_report.application.port.in.dto.MovementEventDto;
 import com.proyecto_final.ms_report.application.port.in.use_cases.RecordMovementEventUseCase;
+import com.proyecto_final.ms_report.domain.exception.InvalidMovementEventException;
 import com.proyecto_final.ms_report.infrastructure.adapter.in.messaging.dto.MovementEventMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,13 +23,22 @@ public class MovementEventConsumer {
 
     private final RecordMovementEventUseCase recordMovementEventUseCase;
 
-    @KafkaListener(
-            topics = "${report.kafka.movement-topic}",
-            groupId = "${spring.kafka.consumer.group-id}"
-    )
-    public void onMovementEvent(MovementEventMessage message) {
-        log.debug("Movement event received, movementId {}", message.movementId());
+    @KafkaListener(topics = "${report.kafka.movement-topic}", groupId = "${spring.kafka.consumer.group-id}")
+    public void onMovementEvent(final MovementEventMessage message) {
+        validate(message);
+        log.info("Procesando evento de movimiento [movementId={}]", message.movementId());
         recordMovementEventUseCase.record(toDto(message)).blockingAwait();
+    }
+
+    private void validate(final MovementEventMessage message) {
+        if (message.amount() == null || message.amount().signum() <= 0) {
+            log.warn("Evento de movimiento inválido: monto no positivo [movementId={}]", message.movementId());
+            throw new InvalidMovementEventException("amount must be positive");
+        }
+        if (message.movementId() == null || message.movementId().isBlank()) {
+            log.warn("Evento de movimiento inválido: referencia vacía");
+            throw new InvalidMovementEventException("movementId must not be blank");
+        }
     }
 
     private MovementEventDto toDto(MovementEventMessage message) {
